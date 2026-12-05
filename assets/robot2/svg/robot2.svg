@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  robot2: a cute white-and-blue cartoon robot with a separate tablet prop.
+  No background. Artboard 500 x 600.
+
+  RIG CONVENTIONS
+  - Every <g> sits at its PIVOT (transform="translate(...)"); children are drawn
+    in local coordinates around it. Rotate a group and it swings about its joint.
+  - "Left"/"Right" mean the VIEWER's left/right (screen side), not the robot's.
+  - Paint order: later siblings paint on top (normal SVG). `rive svg` flips this
+    into Rive's first-on-top order automatically.
+  - Glows are plain semi-transparent shapes named *_Glow, so the SVG renders the
+    same everywhere. The Rive rig adds a Feather (blur) to them.
+
+  HIERARCHY (back to front)
+  Robot_Root (ground centre, 250,572)
+  ├── Shadow
+  └── Body_Bob                 (whole-body bob / bounce)
+      ├── Left_Leg, Right_Leg  (pivot: hip)  └── *_Boot
+      ├── Torso_Group          (pivot: waist)
+      ├── Head_Group           (pivot: neck)
+      │   ├── Antenna          (pivot: antenna base)
+      │   ├── Helmet
+      │   ├── Ear_Pods         (Ear_L, Ear_R)
+      │   ├── Visor_Screen
+      │   ├── Eyes_Group       (Eye_L/R + glows, Lid_L/R, Cheek_L/R)
+      │   ├── Mouth            (Mouth_Smile, Mouth_O)
+      │   └── Visor_Gloss
+      ├── Tablet_Prop          (separate prop; pivot: tablet centre)
+      │   ├── Screen_Glow
+      │   └── Tablet_Body ...
+      ├── Left_Arm_Group       (pivot: shoulder) └── Left_Forearm (pivot: elbow) └── Left_Hand
+      └── Right_Arm_Group      (pivot: shoulder) └── Right_Forearm (pivot: elbow) └── Right_Hand
+
+  The arms are drawn in the "holding the tablet" pose; the rest pose is
+  upper arm +/-6.9 deg, forearm -/+5.7 deg (see assets/robot2/README.md).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 600" width="500" height="600">
+  <defs>
+    <linearGradient id="Shell_Gradient" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#F3F7FC"/>
+      <stop offset="1" stop-color="#CBD8E8"/>
+    </linearGradient>
+    <radialGradient id="Helmet_Gradient" cx="0.36" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#F1F5FA"/>
+      <stop offset="1" stop-color="#C6D4E6"/>
+    </radialGradient>
+    <linearGradient id="Blue_Gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8DB8F4"/>
+      <stop offset="1" stop-color="#5A86D6"/>
+    </linearGradient>
+    <!-- Soft glow for standalone SVG viewers. `rive svg` drops filters;
+         the Rive rig uses a Feather on the *_Glow shapes instead. -->
+    <filter id="Glow_Blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <linearGradient id="Screen_Glow_Gradient" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#8EDBFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8EDBFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <g id="Robot_Root" transform="translate(250 572)">
+
+    <ellipse id="Shadow" cx="0" cy="-2" rx="105" ry="14" fill="#1B2233" fill-opacity="0.22"/>
+
+    <g id="Body_Bob">
+
+      <!-- ===================== LEGS (pivot: hip) ===================== -->
+      <g id="Left_Leg" transform="translate(-30 -90)">
+        <rect id="Left_Leg_Shell" x="-17" y="-4" width="34" height="62" rx="15"
+              fill="url(#Shell_Gradient)" stroke="#1B2233" stroke-width="6"/>
+        <rect id="Left_Hip_Band" x="-18" y="2" width="36" height="14" rx="7"
+              fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+        <g id="Left_Boot" transform="translate(-4 70)">
+          <rect id="Left_Boot_Shell" x="-32" y="-16" width="62" height="34" rx="16"
+                fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="6"/>
+          <ellipse id="Left_Boot_Shine" cx="-12" cy="-6" rx="10" ry="5" fill="#FFFFFF" fill-opacity="0.45"/>
+        </g>
+      </g>
+
+      <g id="Right_Leg" transform="translate(30 -90)">
+        <rect id="Right_Leg_Shell" x="-17" y="-4" width="34" height="62" rx="15"
+              fill="url(#Shell_Gradient)" stroke="#1B2233" stroke-width="6"/>
+        <rect id="Right_Hip_Band" x="-18" y="2" width="36" height="14" rx="7"
+              fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+        <g id="Right_Boot" transform="translate(4 70)">
+          <rect id="Right_Boot_Shell" x="-30" y="-16" width="62" height="34" rx="16"
+                fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="6"/>
+          <ellipse id="Right_Boot_Shine" cx="-8" cy="-6" rx="10" ry="5" fill="#FFFFFF" fill-opacity="0.45"/>
+        </g>
+      </g>
+
+      <!-- ===================== TORSO (pivot: waist) ===================== -->
+      <g id="Torso_Group" transform="translate(0 -94)">
+        <rect id="Torso_Shell" x="-62" y="-110" width="124" height="120" rx="44"
+              fill="url(#Shell_Gradient)" stroke="#1B2233" stroke-width="6"/>
+        <rect id="Waist_Band" x="-56" y="-40" width="112" height="18" rx="9"
+              fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+        <rect id="Chest_Panel" x="-28" y="-92" width="56" height="34" rx="10"
+              fill="#A8D8FF" stroke="#1B2233" stroke-width="4"/>
+        <rect id="Chest_Panel_Shine" x="-20" y="-86" width="22" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.7"/>
+        <ellipse id="Neck_Collar" cx="0" cy="-108" rx="40" ry="9"
+                 fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+      </g>
+
+      <!-- ===================== HEAD (pivot: neck) ===================== -->
+      <g id="Head_Group" transform="translate(0 -196)">
+
+        <g id="Antenna" transform="translate(0 -198)">
+          <rect id="Antenna_Stalk" x="-4" y="-52" width="8" height="52" rx="4"
+                fill="#A9C4EA" stroke="#1B2233" stroke-width="4"/>
+          <ellipse id="Antenna_Base" cx="0" cy="0" rx="20" ry="10"
+                   fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+          <circle id="Antenna_Ball" cx="0" cy="-60" r="13"
+                  fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+          <circle id="Antenna_Ball_Shine" cx="-4" cy="-64" r="4" fill="#FFFFFF" fill-opacity="0.8"/>
+        </g>
+
+        <ellipse id="Helmet" cx="0" cy="-104" rx="118" ry="102"
+                 fill="url(#Helmet_Gradient)" stroke="#1B2233" stroke-width="6"/>
+
+        <g id="Ear_Pods">
+          <g id="Ear_L" transform="translate(-116 -100)">
+            <ellipse id="Ear_L_Outer" cx="0" cy="0" rx="20" ry="34"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="6"/>
+            <ellipse id="Ear_L_Inner" cx="-2" cy="0" rx="9" ry="22"
+                     fill="#A9C8F5" stroke="#1B2233" stroke-width="3"/>
+          </g>
+          <g id="Ear_R" transform="translate(116 -100)">
+            <ellipse id="Ear_R_Outer" cx="0" cy="0" rx="20" ry="34"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="6"/>
+            <ellipse id="Ear_R_Inner" cx="2" cy="0" rx="9" ry="22"
+                     fill="#A9C8F5" stroke="#1B2233" stroke-width="3"/>
+          </g>
+        </g>
+
+        <rect id="Visor_Screen" x="-88" y="-152" width="176" height="124" rx="54"
+              fill="#14203B" stroke="#1B2233" stroke-width="6"/>
+
+        <g id="Eyes_Group" transform="translate(0 -94)">
+          <ellipse id="Eye_L_Glow" cx="-40" cy="0" rx="27" ry="29" fill="#5CC8FF" fill-opacity="0.45" filter="url(#Glow_Blur)"/>
+          <ellipse id="Eye_R_Glow" cx="40" cy="0" rx="27" ry="29" fill="#5CC8FF" fill-opacity="0.45" filter="url(#Glow_Blur)"/>
+          <ellipse id="Eye_L" cx="-40" cy="0" rx="18" ry="20" fill="#86DDFF"/>
+          <ellipse id="Eye_R" cx="40" cy="0" rx="18" ry="20" fill="#86DDFF"/>
+
+          <!-- Lids: a visor-coloured mask whose bottom edge (y=0) is a glowing line.
+               Move Lid_* in y to open/close the eyes. -->
+          <g id="Lid_L" transform="translate(-40 -10) rotate(-8)">
+            <rect id="Lid_L_Mask" x="-30" y="-30" width="60" height="30" fill="#14203B"/>
+            <line id="Lid_L_Line" x1="-21" y1="0" x2="21" y2="0" stroke="#86DDFF" stroke-width="4" stroke-linecap="round"/>
+          </g>
+          <g id="Lid_R" transform="translate(40 -10) rotate(8)">
+            <rect id="Lid_R_Mask" x="-30" y="-30" width="60" height="30" fill="#14203B"/>
+            <line id="Lid_R_Line" x1="-21" y1="0" x2="21" y2="0" stroke="#86DDFF" stroke-width="4" stroke-linecap="round"/>
+          </g>
+
+          <!-- Cheeks: visor-coloured masks below the eyes. Slide them up for ^ ^ happy eyes. -->
+          <ellipse id="Cheek_L" cx="-40" cy="42" rx="30" ry="15" fill="#14203B"/>
+          <ellipse id="Cheek_R" cx="40" cy="42" rx="30" ry="15" fill="#14203B"/>
+        </g>
+
+        <g id="Mouth" transform="translate(0 -56)">
+          <path id="Mouth_Smile" d="M -12 -3 Q 0 9 12 -3" fill="none"
+                stroke="#86DDFF" stroke-width="4" stroke-linecap="round"/>
+          <ellipse id="Mouth_O" cx="0" cy="0" rx="7" ry="9" fill="none"
+                   stroke="#86DDFF" stroke-width="4" opacity="0"/>
+        </g>
+
+        <path id="Visor_Gloss" d="M -66 -124 Q -48 -142 -16 -144" fill="none"
+              stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round"/>
+      </g>
+
+      <!-- ===================== TABLET PROP (separate, toggleable) ===================== -->
+      <g id="Tablet_Prop" transform="translate(0 -122)">
+        <polygon id="Screen_Glow" points="-60,-48 60,-48 92,-122 -92,-122" fill="url(#Screen_Glow_Gradient)"/>
+        <rect id="Tablet_Body" x="-72" y="-48" width="144" height="96" rx="14"
+              fill="#7C8089" stroke="#1B2233" stroke-width="6"/>
+        <rect id="Tablet_Back_Panel" x="-60" y="-37" width="120" height="74" rx="9" fill="#6E727B"/>
+        <circle id="Tablet_Logo" cx="0" cy="0" r="6" fill="#8A8E97"/>
+      </g>
+
+      <!-- ===================== ARMS (pivot: shoulder -> elbow -> wrist) ===================== -->
+      <g id="Left_Arm_Group" transform="translate(-64 -180) rotate(45.8)">
+        <rect id="Left_Upper_Arm" x="-13" y="0" width="26" height="50" rx="13"
+              fill="url(#Shell_Gradient)" stroke="#1B2233" stroke-width="5"/>
+        <g id="Left_Forearm" transform="translate(0 46) rotate(-98)">
+          <rect id="Left_Forearm_Shell" x="-12" y="-2" width="24" height="32" rx="12"
+                fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+          <circle id="Left_Elbow" cx="0" cy="0" r="11" fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+          <g id="Left_Hand" transform="translate(0 40)">
+            <ellipse id="Left_Hand_Palm" cx="0" cy="0" rx="17" ry="15"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+            <ellipse id="Left_Hand_Thumb" cx="12" cy="-6" rx="7" ry="9"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+          </g>
+        </g>
+        <circle id="Left_Shoulder" cx="0" cy="0" r="17" fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+      </g>
+
+      <g id="Right_Arm_Group" transform="translate(64 -180) rotate(-45.8)">
+        <rect id="Right_Upper_Arm" x="-13" y="0" width="26" height="50" rx="13"
+              fill="url(#Shell_Gradient)" stroke="#1B2233" stroke-width="5"/>
+        <g id="Right_Forearm" transform="translate(0 46) rotate(98)">
+          <rect id="Right_Forearm_Shell" x="-12" y="-2" width="24" height="32" rx="12"
+                fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+          <circle id="Right_Elbow" cx="0" cy="0" r="11" fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+          <g id="Right_Hand" transform="translate(0 40)">
+            <ellipse id="Right_Hand_Palm" cx="0" cy="0" rx="17" ry="15"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+            <ellipse id="Right_Hand_Thumb" cx="-12" cy="-6" rx="7" ry="9"
+                     fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="4"/>
+          </g>
+        </g>
+        <circle id="Right_Shoulder" cx="0" cy="0" r="17" fill="url(#Blue_Gradient)" stroke="#1B2233" stroke-width="5"/>
+      </g>
+    </g>
+  </g>
+</svg>

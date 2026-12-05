@@ -19,12 +19,19 @@ folder under `assets/<asset-name>/`.
 > The assets here use **data binding** (view models) to drive their state
 > machines. Use a current runtime: the examples pin `@rive-app/canvas@2.57.1`
 > and `@rive-app/react-canvas@4.42.0`.
+>
+> **No CDN needed.** Every example serves the `.riv` files **and** the runtime
+> (`rive.js` + `rive.wasm`) from your own server. The web runtimes fetch
+> `rive.wasm` from unpkg/jsdelivr **by default, even when installed from npm**,
+> so each example calls `RuntimeLoader.setWasmUrl(...)` to load it locally.
+> See [Self-hosting the runtime](#self-hosting-the-runtime-no-cdn).
 
 ## Assets
 
 | Asset | Preview | Artboard | State machine | View model properties |
 |---|---|---|---|---|
 | [`robot1`](assets/robot1/) | ![robot1](assets/robot1/preview.png) | `Robot1` | `Robot1 SM` | `walking` (bool), `happy` (bool), `wave` (trigger), `eyeColor` (color) |
+| [`robot2`](assets/robot2/) | ![robot2](assets/robot2/preview.png) | `Robot2` | `Robot2 SM` | `hasTablet` (bool), `mode` (enum: `Idle`, `WatchingTablet`, `Happy`, `Surprised`) |
 
 Each asset folder has its own `README.md` listing its artboards, timelines,
 state machine layers and view model properties, along with how to rebuild it.
@@ -36,11 +43,17 @@ state machine layers and view model properties, along with how to rebuild it.
 ├── README.md
 ├── .gitattributes          # *.riv binary, so line-ending conversion cannot corrupt a .riv
 └── assets/
-    └── robot1/             # one folder per asset: assets/<slug>/
-        ├── robot1.riv      # the built runtime file (load this one)
+    ├── robot1/             # one folder per asset: assets/<slug>/
+    │   ├── robot1.riv      # the built runtime file (load this one)
+    │   ├── preview.png
+    │   ├── README.md       # artboard / state machine / view model contract
+    │   └── source/         # Rive CLI project: rive.yaml + scene.rml
+    └── robot2/
+        ├── robot2.riv      # built with `rive assets/robot2/source --publish`
         ├── preview.png
-        ├── README.md       # artboard / state machine / view model contract
-        └── source/         # Rive CLI project: rive.yaml + scene.rml
+        ├── README.md       # rig hierarchy, state machine blueprint, export tips
+        ├── svg/robot2.svg  # optional: clean layered vector source the scene was converted from
+        └── source/
 ```
 
 ### Adding an asset
@@ -58,13 +71,83 @@ Follow the same pattern for each new asset, for example `assets/robot2/`:
 ## Using an asset
 
 The examples use `robot1`. For another asset, change the path, artboard, state
-machine and property names.
+machine and property names. For example, `robot2` takes an enum and a boolean:
+
+```js
+const r = new rive.Rive({
+  src: "assets/robot2/robot2.riv",
+  canvas,
+  artboard: "Robot2",
+  stateMachine: "Robot2 SM",
+  autoplay: true,
+  autoBind: true,
+  layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.BottomCenter }),
+  onLoad: () => {
+    r.resizeDrawingSurfaceToCanvas();
+    r.viewModelInstance.enum("mode").value = "Happy"; // Idle | WatchingTablet | Happy | Surprised
+    r.viewModelInstance.boolean("hasTablet").value = false;
+  },
+});
+```
+
+In React, use `useViewModelInstanceEnum("mode", rive?.viewModelInstance)`. It
+returns `{ value, setValue, values }`.
+
+### Self-hosting the runtime (no CDN)
+
+A web page needs three runtime files next to your `.riv` assets. All three come
+from the `@rive-app/canvas` npm package (MIT licensed):
+
+| File | Purpose |
+|---|---|
+| `rive.js` | The JavaScript API (a UMD build that defines a global `rive` when loaded with a `<script>` tag) |
+| `rive.wasm` | The renderer and state machine engine |
+| `rive_fallback.wasm` | Used only if `rive.wasm` fails to load, for example on older CPUs or browsers |
+
+`rive.js` and the `.wasm` files must come from **the same package version**.
+Copy them into your static folder (here `static/rive/`). `npm pack` downloads
+the package without creating a project:
+
+```bash
+mkdir -p static/rive
+```
+
+```bash
+npm pack @rive-app/canvas@2.57.1
+```
+
+```bash
+tar -xzf rive-app-canvas-2.57.1.tgz
+```
+
+```bash
+cp package/rive.js package/rive.wasm package/rive_fallback.wasm static/rive/
+```
+
+```bash
+rm -rf package rive-app-canvas-2.57.1.tgz
+```
+
+For the WebGL2 renderer, use `@rive-app/webgl2` instead. Its files have the
+same names and it has the same API.
+
+Then, **before creating the first `Rive` instance**, point the runtime at your
+copies. Otherwise it downloads `rive.wasm` from a CDN:
+
+```js
+rive.RuntimeLoader.setWasmUrl("/static/rive/rive.wasm");
+rive.RuntimeLoader.setWasmFallbackUrl("/static/rive/rive_fallback.wasm"); // or null to disable
+```
+
+To check that nothing comes from a CDN, open the browser's Network tab and
+reload. Every request should go to your own origin.
 
 ### 1. HTML (vanilla JavaScript)
 
-The page loads the runtime from a CDN. Serve it over HTTP, for example with
+This assumes the repository root is your web root, with the runtime copied to
+`static/rive/` as shown above. Serve it over HTTP, for example with
 `python3 -m http.server` from the repository root. Browsers will not `fetch()`
-a `.riv` file from a `file://` URL.
+a `.riv` or `.wasm` file from a `file://` URL.
 
 ```html
 <!DOCTYPE html>
@@ -86,16 +169,21 @@ a `.riv` file from a `file://` URL.
     <input type="color" id="eyeColor" value="#5cf2e0" />
   </div>
 
-  <!-- Rive web runtime (canvas renderer). Pin the version you tested with. -->
-  <script src="https://unpkg.com/@rive-app/canvas@2.57.1"></script>
+  <!-- Self-hosted Rive web runtime (canvas renderer), copied from @rive-app/canvas@2.57.1 -->
+  <script src="static/rive/rive.js"></script>
   <script>
+    // Load the WebAssembly from this server, not the default CDN.
+    // This must run before the first `new rive.Rive(...)`.
+    rive.RuntimeLoader.setWasmUrl("static/rive/rive.wasm");
+    rive.RuntimeLoader.setWasmFallbackUrl("static/rive/rive_fallback.wasm");
+
     const canvas = document.getElementById("robot");
 
     const r = new rive.Rive({
       src: "assets/robot1/robot1.riv",
       canvas,
       artboard: "Robot1",
-      stateMachines: "Robot1 SM",
+      stateMachine: "Robot1 SM",
       autoplay: true,
       autoBind: true, // bind the file's default view model instance
       layout: new rive.Layout({
@@ -133,21 +221,33 @@ a `.riv` file from a `file://` URL.
 </html>
 ```
 
-For the WebGL2 renderer, load `https://unpkg.com/@rive-app/webgl2@2.57.1`
-instead. The API is the same.
+For the WebGL2 renderer, copy the three files from `@rive-app/webgl2` instead.
+The code stays the same.
 
 ### 2. Go (serve the asset and render it in a template)
 
-No Go Rive runtime exists. The Go server serves the `.riv` file with the right
-headers and renders an HTML template, and the browser loads a web runtime to
-draw it.
+No Go Rive runtime exists. The Go server serves the `.riv` files **and** the
+web runtime (`rive.js`, `rive.wasm`, `rive_fallback.wasm`), and renders an HTML
+template. The browser then draws the asset with that runtime. Nothing is
+fetched from a CDN.
 
-This example embeds the asset in the binary with `embed.FS`. `//go:embed`
+This example embeds everything in the binary with `embed.FS`. `//go:embed`
 cannot reach outside the module, so the Go package must sit in a directory that
-contains `assets/`. The usual way is to vendor this repository as a git
-submodule, for example at `./hypernova-rive`, and embed
-`hypernova-rive/assets/robot1/robot1.riv`. The example assumes `main.go` sits
-next to `assets/`.
+contains both folders:
+
+```
+yourapp/
+├── main.go
+├── assets/          # this repo's assets/ folder (copied in, or see the submodule note below)
+│   └── robot1/robot1.riv
+└── static/rive/     # rive.js, rive.wasm, rive_fallback.wasm from @rive-app/canvas@2.57.1
+```
+
+To get `static/rive/`, follow
+[Self-hosting the runtime](#self-hosting-the-runtime-no-cdn). If you add this
+repository as a git submodule, for example at `./hypernova-rive`, change the
+embed pattern to `hypernova-rive/assets/*/*.riv` and the `fs.Sub` root to
+`hypernova-rive/assets`. `//go:embed` does not follow symlinks.
 
 ```go
 // main.go
@@ -162,10 +262,10 @@ import (
 	"net/http"
 )
 
-// Embed every built .riv file. Each asset lives in assets/<slug>/<slug>.riv.
+// Every built .riv file (assets/<slug>/<slug>.riv) and the self-hosted runtime.
 //
-//go:embed assets/*/*.riv
-var rivFiles embed.FS
+//go:embed assets/*/*.riv static/rive/rive.js static/rive/rive.wasm static/rive/rive_fallback.wasm
+var files embed.FS
 
 var dashboard = template.Must(template.New("dashboard").Parse(`<!DOCTYPE html>
 <html lang="en">
@@ -178,13 +278,17 @@ var dashboard = template.Must(template.New("dashboard").Parse(`<!DOCTYPE html>
   <h1>{{.Title}}</h1>
   <canvas id="robot" width="400" height="520"></canvas>
 
-  <script src="https://unpkg.com/@rive-app/canvas@2.57.1"></script>
+  <script src="/static/rive/rive.js"></script>
   <script>
+    // Load the WebAssembly from this server, not the default CDN.
+    rive.RuntimeLoader.setWasmUrl("/static/rive/rive.wasm");
+    rive.RuntimeLoader.setWasmFallbackUrl("/static/rive/rive_fallback.wasm");
+
     const r = new rive.Rive({
       src: {{.RivURL}},
       canvas: document.getElementById("robot"),
       artboard: {{.Artboard}},
-      stateMachines: {{.StateMachine}},
+      stateMachine: {{.StateMachine}},
       autoplay: true,
       autoBind: true,
       layout: new rive.Layout({ fit: rive.Fit.Contain }),
@@ -209,12 +313,22 @@ type dashboardData struct {
 }
 
 func main() {
-	// .riv has no registered MIME type. Serve it as opaque binary.
-	if err := mime.AddExtensionType(".riv", "application/octet-stream"); err != nil {
-		log.Fatal(err)
+	// .riv has no registered MIME type, so serve it as opaque binary.
+	// Browsers compile .wasm fastest when it is served as application/wasm.
+	for ext, typ := range map[string]string{
+		".riv":  "application/octet-stream",
+		".wasm": "application/wasm",
+	} {
+		if err := mime.AddExtensionType(ext, typ); err != nil {
+			log.Fatal(err)
+		}
 	}
 
-	assets, err := fs.Sub(rivFiles, "assets")
+	assets, err := fs.Sub(files, "assets")
+	if err != nil {
+		log.Fatal(err)
+	}
+	static, err := fs.Sub(files, "static")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -224,6 +338,10 @@ func main() {
 	// GET /assets/robot1/robot1.riv
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/",
 		cacheFor(http.FileServerFS(assets))))
+
+	// GET /static/rive/rive.js, /static/rive/rive.wasm, /static/rive/rive_fallback.wasm
+	mux.Handle("GET /static/", http.StripPrefix("/static/",
+		cacheFor(http.FileServerFS(static))))
 
 	// GET / renders the dashboard template.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -244,7 +362,7 @@ func main() {
 	log.Fatal(http.ListenAndServe(":8080", mux))
 }
 
-// cacheFor lets browsers cache the .riv files for a day.
+// cacheFor lets browsers cache the .riv and runtime files for a day.
 func cacheFor(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
@@ -264,6 +382,8 @@ development, use:
 ```go
 mux.Handle("GET /assets/", http.StripPrefix("/assets/",
 	http.FileServer(http.Dir("path/to/hypernova-rive/assets"))))
+mux.Handle("GET /static/", http.StripPrefix("/static/",
+	http.FileServer(http.Dir("path/to/static"))))
 ```
 
 ### 3. React + TypeScript
@@ -271,6 +391,43 @@ mux.Handle("GET /assets/", http.StripPrefix("/assets/",
 ```bash
 npm install @rive-app/react-canvas@4.42.0
 ```
+
+`@rive-app/react-canvas` bundles `rive.js` into your app, but at runtime it
+still downloads `rive.wasm` from a CDN unless you tell it otherwise. To serve
+the `.wasm` yourself, copy it into your app's static `public/` folder. Vite,
+Create React App and Next.js all serve that folder at `/`. Use a small script,
+so the copy always matches the version npm installed:
+
+```js
+// scripts/copy-rive-wasm.mjs
+import { copyFileSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+
+const require = createRequire(import.meta.url);
+// Resolve the copy of @rive-app/canvas that @rive-app/react-canvas itself uses
+// (react-canvas pins an exact version), so the JS and the .wasm always match.
+const fromReactCanvas = createRequire(require.resolve("@rive-app/react-canvas"));
+const canvasDir = dirname(fromReactCanvas.resolve("@rive-app/canvas/package.json"));
+
+mkdirSync("public/rive", { recursive: true });
+for (const file of ["rive.wasm", "rive_fallback.wasm"]) {
+  copyFileSync(join(canvasDir, file), join("public/rive", file));
+}
+console.log(`copied Rive wasm from ${canvasDir} to public/rive/`);
+```
+
+```jsonc
+// package.json: re-copy after every install or upgrade
+{
+  "scripts": {
+    "postinstall": "node scripts/copy-rive-wasm.mjs"
+  }
+}
+```
+
+Run `npm install` once more, or `node scripts/copy-rive-wasm.mjs`, and add
+`public/rive/` to `.gitignore` if you don't want to commit the copies.
 
 `useRive` creates the Rive instance when the canvas mounts. It calls
 `rive.cleanup()` when the component unmounts, which stops the render loop and
@@ -284,11 +441,18 @@ import {
   Alignment,
   Fit,
   Layout,
+  RuntimeLoader,
   useRive,
   useViewModelInstanceBoolean,
   useViewModelInstanceColor,
   useViewModelInstanceTrigger,
 } from "@rive-app/react-canvas";
+
+// Load the WebAssembly from public/rive/ (see scripts/copy-rive-wasm.mjs), not
+// the default CDN. Module scope runs before any component creates a Rive
+// instance. Put this in your app's entry file if several components use Rive.
+RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
 // The bundler copies the .riv and returns its URL. With Vite this import works
 // as written. Other bundlers need an asset/resource rule for .riv (see the
@@ -316,7 +480,7 @@ export function Robot1({
   const { rive, RiveComponent } = useRive({
     src: robot1Url,
     artboard: "Robot1",
-    stateMachines: "Robot1 SM",
+    stateMachine: "Robot1 SM",
     autoplay: true,
     autoBind: true, // binds the file's default "Robot1" view model instance
     layout: new Layout({ fit: Fit.Contain, alignment: Alignment.BottomCenter }),
@@ -378,12 +542,18 @@ declare module "*.riv?url" {
 
 #### Without hooks (explicit cleanup)
 
-Use this form with `@rive-app/canvas` directly, for example when React does not
-own the canvas:
+Use this form when you want to manage the `Rive` instance yourself. It imports
+the classes through `@rive-app/react-canvas`, which re-exports all of
+`@rive-app/canvas`, so it shares the same runtime and the same `setWasmUrl`
+settings as the hook-based component:
 
 ```tsx
 import { useEffect, useRef } from "react";
-import { Fit, Layout, Rive } from "@rive-app/canvas";
+import { Fit, Layout, Rive, RuntimeLoader } from "@rive-app/react-canvas";
+
+// Self-hosted wasm, as above. Skip this if your entry file already does it.
+RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
 export function Robot1Canvas({ src, walking }: { src: string; walking: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -399,7 +569,7 @@ export function Robot1Canvas({ src, walking }: { src: string; walking: boolean }
       src,
       canvas,
       artboard: "Robot1",
-      stateMachines: "Robot1 SM",
+      stateMachine: "Robot1 SM",
       autoplay: true,
       autoBind: true,
       layout: new Layout({ fit: Fit.Contain }),
