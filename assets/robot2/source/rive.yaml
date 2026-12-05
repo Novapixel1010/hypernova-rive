@@ -1,0 +1,10 @@
+name: robot2
+main: Robot2
+
+# `rive . --publish` writes robot2.riv one level up, into assets/robot2/.
+output:
+  dir: ..
+
+logs:
+  file: build/rive.log
+  problems: build/problems.log

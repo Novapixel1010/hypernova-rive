@@ -31,6 +31,7 @@ folder under `assets/<asset-name>/`.
 | Asset | Preview | Artboard | State machine | View model properties |
 |---|---|---|---|---|
 | [`robot1`](assets/robot1/) | ![robot1](assets/robot1/preview.png) | `Robot1` | `Robot1 SM` | `walking` (bool), `happy` (bool), `wave` (trigger), `eyeColor` (color) |
+| [`robot2`](assets/robot2/) | ![robot2](assets/robot2/preview.png) | `Robot2` | `Robot2 SM` | `hasTablet` (bool), `mode` (enum: `Idle`, `WatchingTablet`, `Happy`, `Surprised`) |
 
 Each asset folder has its own `README.md` listing its artboards, timelines,
 state machine layers and view model properties, along with how to rebuild it.
@@ -42,11 +43,17 @@ state machine layers and view model properties, along with how to rebuild it.
 ├── README.md
 ├── .gitattributes          # *.riv binary, so line-ending conversion cannot corrupt a .riv
 └── assets/
-    └── robot1/             # one folder per asset: assets/<slug>/
-        ├── robot1.riv      # the built runtime file (load this one)
+    ├── robot1/             # one folder per asset: assets/<slug>/
+    │   ├── robot1.riv      # the built runtime file (load this one)
+    │   ├── preview.png
+    │   ├── README.md       # artboard / state machine / view model contract
+    │   └── source/         # Rive CLI project: rive.yaml + scene.rml
+    └── robot2/
+        ├── robot2.riv      # built with `rive assets/robot2/source --publish`
         ├── preview.png
-        ├── README.md       # artboard / state machine / view model contract
-        └── source/         # Rive CLI project: rive.yaml + scene.rml
+        ├── README.md       # rig hierarchy, state machine blueprint, export tips
+        ├── svg/robot2.svg  # optional: clean layered vector source the scene was converted from
+        └── source/
 ```
 
 ### Adding an asset
@@ -64,7 +71,27 @@ Follow the same pattern for each new asset, for example `assets/robot2/`:
 ## Using an asset
 
 The examples use `robot1`. For another asset, change the path, artboard, state
-machine and property names.
+machine and property names. For example, `robot2` takes an enum and a boolean:
+
+```js
+const r = new rive.Rive({
+  src: "assets/robot2/robot2.riv",
+  canvas,
+  artboard: "Robot2",
+  stateMachine: "Robot2 SM",
+  autoplay: true,
+  autoBind: true,
+  layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.BottomCenter }),
+  onLoad: () => {
+    r.resizeDrawingSurfaceToCanvas();
+    r.viewModelInstance.enum("mode").value = "Happy"; // Idle | WatchingTablet | Happy | Surprised
+    r.viewModelInstance.boolean("hasTablet").value = false;
+  },
+});
+```
+
+In React, use `useViewModelInstanceEnum("mode", rive?.viewModelInstance)`. It
+returns `{ value, setValue, values }`.
 
 ### Self-hosting the runtime (no CDN)
 
